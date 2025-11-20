@@ -68,7 +68,6 @@ void oecs_vll_reserve(VLList *self, int num_items) {
 
   while (num_items > max) {
     max *= 2;
-    printf("%i", max);
   }
 
   self->arr = vll_realloc(self->arr, max * self->element_size);
