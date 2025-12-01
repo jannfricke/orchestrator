@@ -3,6 +3,9 @@
 
 #include <stdlib.h>
 
+#define VLL_GET_PTR(self, index)                                               \
+  ((char *)(self)->arr + (index) * (self)->element_size)
+
 /**
  * Variable length list struct.
  */

@@ -6,9 +6,6 @@
 #include <stdlib.h>
 #include <string.h>
 
-#define VLL_GET_PTR(self, index)                                               \
-  ((char *)(self)->arr + (index) * (self)->element_size)
-
 /**
  * Support custom allocation in the future.
  */
