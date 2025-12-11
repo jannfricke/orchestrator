@@ -191,11 +191,12 @@ void oecs_hash_map_register(HashMap *self, void *key, void *data) {
   if (oecs_hash_map_lookup(self, key) != NULL) {
     return;
   }
-
-  HMNode *new = hm_node_new(key, self->key.size, data, self->item_size);
   if (self->table.reg_items >= self->table.buckets) {
     hash_map_rehash(self);
   }
+
+  HMNode *new = hm_node_new(key, self->key.size, data, self->item_size);
+
   int index = self->key.hash(key) % self->table.buckets;
 
   hash_table_insert(&self->table, index, new);
