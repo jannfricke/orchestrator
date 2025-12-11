@@ -4,4 +4,6 @@ target_sources(orchestrator
     vllist.h
     hash_map.c
     hash_map.h
+    hash_table.c
+    hash_table.h
 )
