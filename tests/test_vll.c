@@ -48,6 +48,7 @@ int main() {
   result = oecs_vll_get(&copy, index);
   assert(result != NULL);
   assert(*result == test);
+  oecs_vll_destroy(&copy);
 
   return EXIT_SUCCESS;
 }
