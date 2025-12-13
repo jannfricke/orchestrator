@@ -5,7 +5,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#define OECS_LL_FOREACH(head, curr, next)                                      \
+#define OECS_LL_FOREACH(head)                                                  \
   for (HTNode *curr = head, *next; curr != NULL; curr = next)
 
 #define OECS_LL_APPEND(head, curr)                                             \
@@ -49,7 +49,7 @@ void oecs_ht_init(HTable *self, oecs_hash hash, oecs_eql eql) {
 void oecs_ht_free(HTable *self) {
   HTNode *curr, *next;
 
-  OECS_LL_FOREACH(self->iter, curr, next) {
+  OECS_LL_FOREACH(self->iter) {
     next = curr->iter_next;
     ht_node_free(curr);
   }
@@ -99,7 +99,7 @@ void oecs_ht_register(HTable *self, void *data, size_t data_size, void *key,
     return;
   }
   if (self->items >= self->buckets) {
-    oecs_ht_rehash(self, data_size, key_size);
+    oecs_ht_rehash(self, key_size, data_size);
   }
 
   HTNode *new = ht_node_new(key, key_size, data, data_size);
@@ -115,24 +115,34 @@ void oecs_ht_unregister(HTable *self, void *key) {
 
   if (*bucket == NULL) // case no head
     return;            // error: no item at key
-  HTNode *curr = *bucket, *prev = *bucket;
+  HTNode *curr = *bucket, *prev = NULL;
   while (curr != NULL) {
     if (self->eql_func(key, curr->key) == 1) {
-      prev->next = curr->next;
+      /* unlink from bucket list */
+      if (prev == NULL)
+        *bucket = curr->next;
+      else
+        prev->next = curr->next;
+
+      /* unlink from iterator list */
       if (curr->iter_prev != NULL)
         curr->iter_prev->iter_next = curr->iter_next;
       else
-        self->iter = NULL;
+        self->iter = curr->iter_next;
+
+      if (curr->iter_next != NULL)
+        curr->iter_next->iter_prev = curr->iter_prev;
+
       ht_node_free(curr);
-      break;
+      self->items--;
+      return; /* removed */
     }
 
     prev = curr;
     curr = curr->next;
   }
 
-  self->items--;
-  // no error
+  // no error (not found)
 }
 
 void *oecs_ht_look_up(HTable *self, void *key) {
@@ -155,49 +165,35 @@ void *oecs_ht_look_up(HTable *self, void *key) {
 }
 
 void oecs_ht_rehash(HTable *self, size_t key_size, size_t data_size) {
-  VLList old;
-  oecs_vll_init(&old, sizeof(HTNode *));
-  oecs_vll_copy(&old, &self->data);
-
   int old_buckets = self->buckets;
   int new_buckets = old_buckets == 0 ? 1 : 2 * old_buckets;
-
+  oecs_vll_destroy(&self->data);
+  oecs_vll_init(&self->data, sizeof(HTNode *));
   oecs_vll_reserve(&self->data, new_buckets);
 
   // initialize new buckets
-  for (int i = old_buckets; i < new_buckets; i++) {
+  for (int i = 0; i < new_buckets; i++) {
     HTNode *null_ptr = NULL;
     oecs_vll_push(&self->data, sizeof(HTNode *), &null_ptr);
   }
   assert(self->data.num_elements == new_buckets);
 
-  for (int i = 0; i < old_buckets; i++) { // for every old bucket
-    HTNode **bucket_ptr = oecs_vll_get(&old, i);
-    assert(bucket_ptr != NULL);
-
-    if (*bucket_ptr == NULL) { // no node in bucket
-      continue;
+  for (HTNode *curr = self->iter, *next; curr != NULL; curr = next) {
+    int new_index = self->hash_func(curr->key) % new_buckets;
+    HTNode **bucket = oecs_vll_get(&self->data, new_index);
+    HTNode *head = *bucket;
+    // append to corresponding bucket
+    if (head == NULL)
+      *bucket = curr;
+    else {
+      while (head->next != NULL)
+        head = head->next;
+      head->next = curr;
     }
-    HTNode *curr = *bucket_ptr;
-    while (curr != NULL) {
-      HTNode *next = curr->next;
+    curr->next = NULL;
 
-      int old_index = i;
-      int new_index = self->hash_func(curr->key) % new_buckets;
-
-      if (old_index == new_index) {
-        curr = curr->next;
-        continue;
-      }
-
-      HTNode *new_node =
-          ht_node_new(curr->key, key_size, curr->data, data_size);
-      oecs_ht_unregister(self, curr->key);
-
-      ht_insert(self, new_node, new_index);
-      curr = next;
-    }
+    next = curr->iter_next;
   }
+
   self->buckets = new_buckets;
-  oecs_vll_destroy(&old);
 }
