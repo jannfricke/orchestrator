@@ -1,44 +1,12 @@
 #include "hash_map.h"
 
 #include "hash_table.h"
+#include "shared.h"
 
 #include <assert.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-
-#define OECS_HM_MAX_STRING 64
-
-/*
- *
- * DEFAULT HASH FUNCTIONS
- *
- */
-
-size_t str_hash_func(void *str) {
-  unsigned long hash = 5381;
-  int c;
-
-  while ((c = *(unsigned char *)str++))
-    hash = ((hash << 5) + hash) + c; /* hash * 33 + c */
-
-  return hash;
-}
-
-int str_eq(void *a, void *b) {
-  int max = OECS_HM_MAX_STRING;
-  int length_a = strnlen(a, max);
-  int length_b = strnlen(b, max);
-  if (length_a != length_b)
-    return 0;
-  return strncmp((char *)a, (char *)b, length_a) == 0;
-}
-
-/*
- *
- * HASH MAP
- *
- */
 
 void oecs_hash_map_init(HashMap *self, size_t key_size, size_t item_size,
                         OECS_Type key_type) {
@@ -46,8 +14,8 @@ void oecs_hash_map_init(HashMap *self, size_t key_size, size_t item_size,
   oecs_eql func_eqls;
   switch (key_type) {
   case OECS_STRING:
-    func_hash = &str_hash_func;
-    func_eqls = &str_eq;
+    func_hash = &oecs_str_hash;
+    func_eqls = &oecs_str_eql;
     break;
   default:
     return;
