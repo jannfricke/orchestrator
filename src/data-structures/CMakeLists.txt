@@ -6,6 +6,8 @@ target_sources(orchestrator
     hash_map.h
     hash_table.c
     hash_table.h
+    hash_set.c
+    hash_set.h
     shared.h
     shared.c
 )
